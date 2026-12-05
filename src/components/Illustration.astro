@@ -1,0 +1,20 @@
+---
+import { mediaPath } from '../data/paths';
+
+interface Props {
+  src: string;
+  alt: string;
+}
+
+const { src, alt } = Astro.props;
+---
+<img src={mediaPath(src)} {alt} width="200" height="160" decoding="async" />
+
+<style>
+  img {
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 5 / 4;
+    object-fit: contain;
+  }
+</style>

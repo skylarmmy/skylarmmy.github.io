@@ -1,0 +1,30 @@
+---
+import { sitePath } from '../data/paths';
+
+interface Props {
+  home?: boolean;
+  about?: boolean;
+}
+
+const { home, about } = Astro.props;
+---
+<header class="shell">
+  <nav aria-label="Site">
+    <a class="identity" href={sitePath()} aria-current={home ? 'page' : undefined}>SKYLARchive</a>
+    <a href={sitePath('about/')} aria-current={about ? 'page' : undefined}>About</a>
+  </nav>
+</header>
+
+<style>
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 var(--space-sm);
+    padding-block: var(--space-sm);
+  }
+
+  a { display: inline-flex; align-items: center; min-block-size: 44px; }
+  .identity { font-family: var(--font-display); font-size: 1.2rem; text-decoration: none; }
+</style>

@@ -1,0 +1,19 @@
+---
+interface Props {
+  href: string;
+  label: string;
+}
+
+const { href, label } = Astro.props;
+---
+<a {href}><span aria-hidden="true">←</span> {label}</a>
+
+<style>
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-block-size: 44px;
+    margin-block-end: var(--space-md);
+  }
+</style>

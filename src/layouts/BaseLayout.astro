@@ -1,0 +1,28 @@
+---
+import Navigation from '../components/Navigation.astro';
+import { sitePath } from '../data/paths';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  home?: boolean;
+  about?: boolean;
+}
+
+const { title, home, about } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href={sitePath('illustrations/writing.svg')} />
+    <title>{home ? 'SKYLARchive' : `${title} · SKYLARchive`}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Navigation {home} {about} />
+    <main class="shell page" id="main" tabindex="-1"><slot /></main>
+  </body>
+</html>

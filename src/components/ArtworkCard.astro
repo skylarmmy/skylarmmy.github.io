@@ -1,0 +1,27 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { archivePath, mediaPath } from '../data/paths';
+
+interface Props {
+  work: CollectionEntry<'artworks'>;
+}
+
+const { work } = Astro.props;
+const { title, date, medium, cover, gallery } = work.data;
+const preview = cover ?? gallery?.[0];
+---
+<article>
+  <a href={archivePath(medium, work.id)}>
+    {preview && <img src={mediaPath(preview.src)} alt={preview.alt} loading="lazy" decoding="async" />}
+    <h2>{title}</h2>
+  </a>
+  <time datetime={date}>{date}</time>
+</article>
+
+<style>
+  a { display: block; inline-size: fit-content; padding-block: var(--space-xs); }
+  img { max-block-size: 24rem; object-fit: contain; object-position: left; }
+  h2 { margin: 0; }
+  img + h2 { margin-block-start: var(--space-sm); }
+  time { color: var(--muted); font-size: 0.9rem; }
+</style>

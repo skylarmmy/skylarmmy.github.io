@@ -1,0 +1,45 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { mediaPath } from '../data/paths';
+
+type Artwork = CollectionEntry<'artworks'>['data'];
+interface Props {
+  cover?: Artwork['cover'];
+  gallery?: Artwork['gallery'];
+  video?: Artwork['video'];
+  title: string;
+}
+
+const { cover, gallery = [], video, title } = Astro.props;
+const images = cover && !gallery.some(({ src }) => mediaPath(src) === mediaPath(cover.src))
+  ? [cover, ...gallery]
+  : gallery;
+---
+{(images.length > 0 || video) && (
+  <div class="media">
+    {video && (
+      <video
+        src={mediaPath(video.src)}
+        poster={video.poster && mediaPath(video.poster)}
+        controls
+        playsinline
+        preload="metadata"
+        aria-label={`Video for ${title}`}
+      >
+        {video.captions && <track kind="captions" src={mediaPath(video.captions)} srclang="en" label="English" default />}
+        <a href={mediaPath(video.src)}>Open video</a>
+      </video>
+    )}
+    {images.map(({ src, alt, caption }, index) => (
+      <figure>
+        <img src={mediaPath(src)} {alt} loading={index === 0 && !video ? 'eager' : 'lazy'} decoding="async" />
+        {caption && <figcaption>{caption}</figcaption>}
+      </figure>
+    ))}
+  </div>
+)}
+
+<style>
+  .media { display: grid; gap: var(--space-lg); margin-block: var(--space-lg); }
+  img, video { max-block-size: 85svh; object-fit: contain; object-position: left; }
+</style>

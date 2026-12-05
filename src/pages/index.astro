@@ -1,16 +1,49 @@
 ---
+import ArchiveLink from '../components/ArchiveLink.astro';
+import { categories } from '../data/categories';
+import BaseLayout from '../layouts/BaseLayout.astro';
 ---
+<BaseLayout title="Creative archive" home>
+  <h1>Creative archive</h1>
+  <nav aria-label="Archive by medium">
+    <ul class="archive" role="list">
+      {categories.map((category) => (
+        <li data-medium={category.id}><ArchiveLink {category} /></li>
+      ))}
+    </ul>
+  </nav>
+</BaseLayout>
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<style>
+  h1 { margin-block-end: clamp(1.5rem, 4vw, 3rem); }
+
+  .archive {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-md) clamp(0.5rem, 3vw, 2rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  [data-medium="writing"] { --size: var(--illustration-large); --tilt: calc(-1 * var(--rotation-small)); }
+  [data-medium="photography"] { --tilt: var(--rotation-small); margin-block-start: 1.7rem; }
+  [data-medium="video"] { --size: var(--illustration-large); --tilt: calc(-1 * var(--rotation-small)); }
+  [data-medium="animation"] { --tilt: var(--rotation-large); margin-block-start: 1.4rem; }
+  [data-medium="3d"] { --size: var(--illustration-medium); --tilt: var(--rotation-small); margin-block-start: 0.8rem; }
+  [data-medium="metal"] { --size: var(--illustration-large); --tilt: calc(-1 * var(--rotation-large)); }
+  [data-medium="drawing"] { --size: var(--illustration-small); --tilt: calc(-1 * var(--rotation-small)); }
+  [data-medium="sewing"] { --size: var(--illustration-large); --tilt: var(--rotation-small); margin-block-start: 0.85rem; }
+
+  @media (min-width: 49rem) {
+    .archive { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 1rem; }
+    [data-medium="writing"] { margin-inline-end: 1.75rem; }
+    [data-medium="photography"] { margin-block-start: 2.75rem; }
+    [data-medium="animation"] { margin-inline-start: 1.25rem; margin-block-start: 3.1rem; }
+    [data-medium="3d"] { margin-inline-start: 2rem; }
+    [data-medium="metal"] { margin-inline-end: 1.1rem; }
+    [data-medium="drawing"] { margin-block-start: 2.9rem; }
+    [data-medium="sewing"] { margin-inline-end: 0.75rem; }
+  }
+</style>

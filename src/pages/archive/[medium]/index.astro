@@ -1,0 +1,30 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { categories } from '../../../data/categories';
+import { publishedArtworks } from '../../../data/artworks';
+import CategoryLayout from '../../../layouts/CategoryLayout.astro';
+import ArtworkCard from '../../../components/ArtworkCard.astro';
+
+export const getStaticPaths = (async () => {
+  const works = await publishedArtworks();
+  return categories.map((category) => ({
+    params: { medium: category.id },
+    props: { category, works: works.filter(({ data }) => data.medium === category.id) },
+  }));
+}) satisfies GetStaticPaths;
+
+const { category, works } = Astro.props as Awaited<ReturnType<typeof getStaticPaths>>[number]['props'];
+---
+<CategoryLayout {category}>
+  {works.length ? (
+    <ul role="list">
+      {works.map((work) => <li><ArtworkCard {work} /></li>)}
+    </ul>
+  ) : (
+    <p class="muted">Nothing has been added here yet.</p>
+  )}
+</CategoryLayout>
+
+<style>
+  ul { display: grid; gap: var(--space-lg); padding: 0; list-style: none; }
+</style>
