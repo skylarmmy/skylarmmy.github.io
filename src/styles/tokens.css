@@ -1,10 +1,9 @@
 :root {
-  --paper: #f7f3e8;
-  --graphite: #302d28;
-  --muted: #665e51;
-  --accent: #884a37;
-  --font-body: system-ui, sans-serif;
-  --font-display: Georgia, 'Times New Roman', serif;
+  --paper: #fff;
+  --graphite: #000;
+  --muted: #000;
+  --accent: #000;
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --space-xs: 0.5rem;
   --space-sm: 1rem;
   --space-md: 1.5rem;
@@ -13,10 +12,4 @@
   --edge: clamp(1.25rem, 5vw, 4rem);
   --content-width: 72rem;
   --reading-width: 43rem;
-  --illustration-small: 8rem;
-  --illustration-medium: 10rem;
-  --illustration-large: 12rem;
-  --rotation-small: 3deg;
-  --rotation-large: 6deg;
-  --motion-duration: 180ms;
 }

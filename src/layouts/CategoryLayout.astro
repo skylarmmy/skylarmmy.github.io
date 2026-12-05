@@ -1,7 +1,6 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import BackLink from '../components/BackLink.astro';
-import Illustration from '../components/Illustration.astro';
 import type { Category } from '../data/categories';
 import { sitePath } from '../data/paths';
 
@@ -15,13 +14,11 @@ const { category } = Astro.props;
   <BackLink href={sitePath()} label="Archive" />
   <header>
     <h1>{category.title}</h1>
-    <span><Illustration src={category.illustration} alt="" /></span>
   </header>
   <slot />
 </BaseLayout>
 
 <style>
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); margin-block-end: var(--space-md); }
+  header { margin-block-end: var(--space-md); }
   h1 { margin: 0; }
-  span { inline-size: clamp(3.75rem, 10vw, 6.75rem); transform: rotate(var(--rotation-small)); }
 </style>

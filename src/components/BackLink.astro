@@ -6,7 +6,7 @@ interface Props {
 
 const { href, label } = Astro.props;
 ---
-<a {href}><span aria-hidden="true">←</span> {label}</a>
+<a {href}>{label}</a>
 
 <style>
   a {

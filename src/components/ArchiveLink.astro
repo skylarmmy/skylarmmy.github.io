@@ -1,5 +1,4 @@
 ---
-import Illustration from './Illustration.astro';
 import type { Category } from '../data/categories';
 import { archivePath } from '../data/paths';
 
@@ -10,31 +9,13 @@ interface Props {
 const { category } = Astro.props;
 ---
 <a href={archivePath(category.id)}>
-  <span class="illustration"><Illustration src={category.illustration} alt="" /></span>
-  <span class="label">{category.title}</span>
+  {category.title}
 </a>
 
 <style>
   a {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-xs);
-    padding: var(--space-sm) var(--space-xs);
-    min-inline-size: 0;
-    text-align: center;
-    text-decoration: none;
-  }
-
-  .illustration {
-    inline-size: min(88%, var(--size, var(--illustration-medium)));
-    transform: rotate(var(--tilt, 0deg));
-  }
-
-  .label { font: 400 clamp(1.2rem, 2.2vw, 1.65rem)/1.2 var(--font-display); }
-  a:is(:hover, :focus-visible) .label { text-decoration: underline; }
-
-  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-    .illustration { transition: transform var(--motion-duration) ease-out; }
-    a:hover .illustration { transform: translateY(-4px) rotate(0deg); }
+    display: inline-block;
+    min-block-size: 44px;
+    padding-block: var(--space-sm);
   }
 </style>

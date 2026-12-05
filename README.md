@@ -1,4 +1,4 @@
-# SKYLARchive
+# skylarchive
 
 A static Astro archive organized by medium. The homepage links to Writing, Photography, Video, Animation, 3D, Metal, Drawing, and Sewing.
 
