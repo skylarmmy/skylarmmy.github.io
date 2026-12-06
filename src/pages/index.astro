@@ -4,6 +4,7 @@ import { categories } from '../data/categories';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 <BaseLayout title="Creative archive" home>
+  <h1 class="visually-hidden">SKYLARchive</h1>
   <nav aria-label="Archive by medium">
     <ul class="archive" role="list">
       {categories.map((category) => (

@@ -1,7 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import BaseLayout from './BaseLayout.astro';
-import ArtworkGallery from '../components/ArtworkGallery.astro';
+import ArtworkEntry from '../components/ArtworkEntry.astro';
 import BackLink from '../components/BackLink.astro';
 import { archivePath } from '../data/paths';
 import type { Category } from '../data/categories';
@@ -12,38 +12,8 @@ interface Props {
 }
 
 const { work, category } = Astro.props;
-const { title, date, description, dimensions, materials, tags, process, cover, gallery, video } = work.data;
 ---
-<BaseLayout {title}>
+<BaseLayout title={work.data.title}>
   <BackLink href={archivePath(category.id)} label={category.title} />
-  <article>
-    <header class="prose">
-      <h1>{title}</h1>
-      <p class="muted">{category.title} · <time datetime={date}>{date}</time></p>
-      {(dimensions || Boolean(materials?.length) || Boolean(tags?.length)) && (
-        <dl>
-          {dimensions && <div><dt>Dimensions</dt><dd>{dimensions}</dd></div>}
-          {!!materials?.length && <div><dt>Materials</dt><dd>{materials.join(', ')}</dd></div>}
-          {!!tags?.length && <div><dt>Tags</dt><dd>{tags.join(', ')}</dd></div>}
-        </dl>
-      )}
-      {description && <p>{description}</p>}
-    </header>
-    <ArtworkGallery {title} {cover} {gallery} {video} />
-    <div class="prose"><slot /></div>
-    {process && (
-      <section class="prose process">
-        <h2>Process notes</h2>
-        <p>{process}</p>
-      </section>
-    )}
-  </article>
+  <ArtworkEntry {work} />
 </BaseLayout>
-
-<style>
-  dl { margin-block: var(--space-md); }
-  dl div { display: flex; flex-wrap: wrap; gap: 0 var(--space-xs); }
-  dt { font-weight: 600; }
-  dd { margin: 0; }
-  .process p { white-space: pre-line; }
-</style>

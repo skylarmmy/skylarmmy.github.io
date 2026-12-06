@@ -1,0 +1,78 @@
+---
+import type { getMusicTracks } from '../data/music';
+import { mediaPath } from '../data/paths';
+import { formatAudioTime } from './audio-time';
+
+interface Props {
+  tracks: Awaited<ReturnType<typeof getMusicTracks>>;
+}
+
+const { tracks } = Astro.props;
+---
+{tracks.length ? (
+  <ul class="recordings" role="list" data-music>
+    {tracks.map(({ title, src, duration, description, Content }, index) => (
+      <li data-recording data-title={title} data-duration={duration}>
+        <h2 class="content-title" id={`recording-${index}`}>{title}</h2>
+        {description && <p>{description}</p>}
+        {Content && <div class="prose"><Content /></div>}
+        <audio src={mediaPath(src)} controls preload="none" aria-labelledby={`recording-${index}`}></audio>
+        <div class="controls" data-controls hidden>
+          <button type="button" data-transport aria-label={`Play ${title}`}>
+            <span data-play-label>Play</span>
+            <span data-pause-label hidden>Pause</span>
+          </button>
+          <div class="timeline">
+            <input type="range" min="0" max={duration ?? 0} step="any" value="0" data-seek aria-label={`Seek in ${title}`} />
+            <span class="time"><span data-elapsed>0:00</span> / <span data-duration-label>{formatAudioTime(duration)}</span></span>
+          </div>
+          <label class="volume" data-volume-control hidden>
+            Volume
+            <input type="range" min="0" max="1" step="0.05" value="1" data-volume aria-label={`Volume for ${title}`} />
+          </label>
+        </div>
+        <p data-audio-error role="status"></p>
+      </li>
+    ))}
+  </ul>
+) : (
+  <p class="muted">on my way...</p>
+)}
+
+<script>
+  import { initializeMusicPlayers } from './music-player';
+  initializeMusicPlayers();
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .recordings { display: grid; gap: var(--space-lg); margin: 0; padding: 0; list-style: none; }
+  .recordings h2 { margin: 0 0 var(--space-xs); }
+  .recordings audio { max-inline-size: 100%; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); }
+  [data-transport] {
+    min-block-size: 44px;
+    min-inline-size: 3.25rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  [data-transport]:hover { text-decoration: underline; }
+  .timeline {
+    display: flex;
+    flex: 1 1 13rem;
+    min-inline-size: 0;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .timeline input { flex: 1; min-inline-size: 0; }
+  input[type='range'] { margin: 0; min-block-size: 44px; accent-color: var(--accent); }
+  .time { flex-shrink: 0; font-variant-numeric: tabular-nums; font-size: 0.875rem; }
+  .volume { display: flex; align-items: center; gap: var(--space-xs); font-size: 0.875rem; }
+  .volume input { inline-size: 5rem; }
+  [data-audio-error]:empty { margin: 0; }
+</style>

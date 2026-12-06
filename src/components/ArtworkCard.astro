@@ -1,21 +1,23 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { archivePath, mediaPath } from '../data/paths';
+import { formatArtworkDate } from '../data/dates';
 
 interface Props {
   work: CollectionEntry<'artworks'>;
 }
 
 const { work } = Astro.props;
-const { title, date, medium, cover, gallery } = work.data;
+const { title, date, year, medium, cover, gallery } = work.data;
+const artworkDate = date ?? year;
 const preview = cover ?? gallery?.[0];
 ---
 <article>
   <a href={archivePath(medium, work.id)}>
     {preview && <img src={mediaPath(preview.src)} alt={preview.alt} loading="lazy" decoding="async" />}
-    <h2>{title}</h2>
+    <h2 class="content-title">{title}</h2>
   </a>
-  <time datetime={date}>{date}</time>
+  {artworkDate && <time datetime={artworkDate}>{formatArtworkDate(artworkDate)}</time>}
 </article>
 
 <style>

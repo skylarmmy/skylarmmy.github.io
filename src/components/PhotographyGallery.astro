@@ -1,0 +1,377 @@
+---
+import type { getPhotography } from '../data/photography';
+import { mediaPath, sitePath } from '../data/paths';
+
+type Props = Awaited<ReturnType<typeof getPhotography>>;
+
+const { photos, groups } = Astro.props;
+---
+<div data-photography>
+  <div class="filters" role="group" aria-label="Filter photographs" hidden>
+    {['All', ...groups].map((group) => (
+      <button type="button" data-group={group} aria-pressed={group === 'All'}><span>{group === 'selfie' ? 'selfie?' : group}</span></button>
+    ))}
+  </div>
+
+  <p class="muted" data-empty role="status">{photos.length ? '' : 'on my way...'}</p>
+
+  <ul class="gallery" role="list" aria-label="Photographs">
+    {photos.map(({ id, original, motion, width, height, date, group }, index) => (
+      <li data-group={group}>
+        <a href={mediaPath(original)} aria-label={`View photograph ${index + 1}, ${date ?? group}`}>
+          <img
+            src={import.meta.env.DEV ? mediaPath(original) : sitePath(`photography-thumbnails/${id}.webp`)}
+            alt=""
+            {width}
+            {height}
+            style={{ 'aspect-ratio': `${width} / ${height}` }}
+            loading={index < 3 ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+        </a>
+        {motion && (
+          <button type="button" class="live" data-motion={mediaPath(motion)} aria-label={`Play Live Photo ${index + 1}`} aria-pressed="false" hidden>LIVE</button>
+        )}
+      </li>
+    ))}
+  </ul>
+  <video class="motion" data-preview preload="none" muted playsinline aria-hidden="true" hidden></video>
+
+  <dialog aria-label="Photograph viewer">
+    <div class="viewer">
+      <div class="viewer-tools">
+        <button type="button" data-close autofocus>Close</button>
+        <p data-position aria-live="polite" aria-atomic="true"></p>
+        <div class="viewer-navigation" data-motion-controls hidden>
+          <button type="button" data-play-motion aria-label="Play Live Photo" aria-pressed="false">LIVE</button>
+          <button type="button" data-sound aria-pressed="false">Sound</button>
+        </div>
+        <div class="viewer-navigation">
+          <button type="button" data-previous>Previous</button>
+          <button type="button" data-next>Next</button>
+        </div>
+      </div>
+      <div class="viewer-image" aria-busy="false">
+        <img alt="Photograph" hidden />
+        <video class="motion" data-viewer-motion preload="none" muted playsinline aria-hidden="true" hidden></video>
+        <p class="muted" data-image-error role="status" hidden>Could not load this photograph.</p>
+      </div>
+    </div>
+  </dialog>
+</div>
+
+<script>
+  import { createPhotoMotion } from './photo-motion';
+
+  const archive = document.querySelector<HTMLElement>('[data-photography]');
+  if (archive) {
+    const filters = archive.querySelector<HTMLElement>('.filters')!;
+    const buttons = [...filters.querySelectorAll('button')];
+    const empty = archive.querySelector<HTMLElement>('[data-empty]')!;
+    const gallery = archive.querySelector<HTMLUListElement>('.gallery')!;
+    const photos = [...gallery.querySelectorAll('a')].map((link) => {
+      const img = link.querySelector('img')!;
+      const item = link.closest('li')!;
+      return {
+        link, item,
+        motion: item.querySelector<HTMLButtonElement>('[data-motion]'),
+        ratio: Number(img.getAttribute('width')) / Number(img.getAttribute('height')),
+        group: item.dataset.group,
+      };
+    });
+
+    const dialog = archive.querySelector('dialog')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
+    const previous = dialog.querySelector<HTMLButtonElement>('[data-previous]')!;
+    const next = dialog.querySelector<HTMLButtonElement>('[data-next]')!;
+    const position = dialog.querySelector<HTMLElement>('[data-position]')!;
+    const stage = dialog.querySelector<HTMLElement>('.viewer-image')!;
+    const image = stage.querySelector('img')!;
+    const imageError = stage.querySelector<HTMLElement>('[data-image-error]')!;
+    const motionControls = dialog.querySelector<HTMLElement>('[data-motion-controls]')!;
+    const playMotion = dialog.querySelector<HTMLButtonElement>('[data-play-motion]')!;
+    const sound = dialog.querySelector<HTMLButtonElement>('[data-sound]')!;
+    const previewVideo = archive.querySelector<HTMLVideoElement>('[data-preview]')!;
+    const viewerVideo = dialog.querySelector<HTMLVideoElement>('[data-viewer-motion]')!;
+    const previewMotion = createPhotoMotion(previewVideo);
+    const viewerMotion = createPhotoMotion(viewerVideo);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let hovering = false;
+
+    let visible = photos;
+    let active = 0;
+    let opener: HTMLAnchorElement | undefined;
+    let touchStart: { id: number; x: number; y: number } | undefined;
+    let lastWidth = 0;
+
+    function layout() {
+      const width = gallery.clientWidth;
+      if (!width) return;
+      lastWidth = width;
+      const gap = parseFloat(getComputedStyle(gallery).columnGap);
+      const targetHeight = Math.min(280, Math.max(155, width * 0.27));
+      let row: typeof photos = [];
+      let ratioSum = 0;
+      let top = 0;
+
+      function placeRow(height: number) {
+        let left = 0;
+        for (const { item, ratio } of row) {
+          const photoWidth = height * ratio;
+          item.style.width = photoWidth + 'px';
+          item.style.left = left + 'px';
+          item.style.top = top + 'px';
+          left += photoWidth + gap;
+        }
+        top += height + gap;
+        row = [];
+        ratioSum = 0;
+      }
+
+      for (const photo of visible) {
+        row.push(photo);
+        ratioSum += photo.ratio;
+        const height = (width - gap * (row.length - 1)) / ratioSum;
+        if (height <= targetHeight) placeRow(height);
+      }
+      if (row.length) placeRow(targetHeight);
+
+      gallery.style.height = Math.max(0, top - gap) + 'px';
+      gallery.classList.add('justified');
+    }
+
+    new ResizeObserver(() => {
+      if (gallery.clientWidth !== lastWidth) layout();
+    }).observe(gallery);
+    layout();
+
+    filters.hidden = false;
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        previewMotion.stop();
+        const group = button.dataset.group;
+        for (const filter of buttons) filter.setAttribute('aria-pressed', String(filter === button));
+        visible = photos.filter(({ item, group: photoGroup }) => {
+          item.hidden = group !== 'All' && photoGroup !== group;
+          return !item.hidden;
+        });
+        empty.textContent = visible.length ? '' : 'on my way...';
+        layout();
+      });
+    }
+
+    function playPreview(button: HTMLButtonElement, hover: boolean) {
+      button.previousElementSibling!.append(previewVideo);
+      hovering = hover;
+      previewMotion.play(button.dataset.motion!, button);
+    }
+
+    for (const { item, motion } of photos) {
+      if (!motion) continue;
+      motion.hidden = false;
+      motion.addEventListener('click', () => {
+        if (previewMotion.isActive(motion)) previewMotion.stop();
+        else playPreview(motion, false);
+      });
+      item.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse' && !reducedMotion.matches && !previewMotion.isActive(motion)) {
+          playPreview(motion, true);
+        }
+      });
+      item.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'mouse' && previewMotion.isActive(motion)) previewMotion.stop();
+      });
+    }
+    reducedMotion.addEventListener('change', () => {
+      if (reducedMotion.matches && hovering) previewMotion.stop();
+    });
+
+    playMotion.addEventListener('click', () => {
+      const source = visible[active]?.motion?.dataset.motion;
+      if (!source) return;
+      if (viewerMotion.isActive(playMotion)) viewerMotion.stop();
+      else viewerMotion.play(source, playMotion);
+    });
+    sound.addEventListener('click', () => {
+      viewerVideo.muted = !viewerVideo.muted;
+      sound.setAttribute('aria-pressed', String(!viewerVideo.muted));
+    });
+
+    function showPhoto(index: number) {
+      const photo = visible[index];
+      if (!photo) return;
+      viewerMotion.stop();
+      if (!photo.motion && motionControls.contains(document.activeElement)) close.focus();
+      motionControls.hidden = !photo.motion;
+      active = index;
+      // Keep controls focusable when reaching either end of the gallery.
+      previous.setAttribute('aria-disabled', String(index === 0));
+      next.setAttribute('aria-disabled', String(index === visible.length - 1));
+      const label = photo.link.getAttribute('aria-label')!.replace(/^View photograph \d+/, 'Photograph');
+      position.textContent = `${index + 1} / ${visible.length}`;
+      image.alt = label;
+      imageError.hidden = true;
+      image.hidden = true;
+      stage.setAttribute('aria-busy', 'true');
+      image.src = photo.link.href;
+    }
+
+    function finishLoading(failed: boolean) {
+      stage.setAttribute('aria-busy', 'false');
+      image.hidden = failed;
+      imageError.hidden = !failed;
+    }
+    image.addEventListener('load', () => finishLoading(false));
+    image.addEventListener('error', () => finishLoading(true));
+
+    gallery.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = (event.target as Element).closest('a');
+      const index = visible.findIndex(({ link }) => link === target);
+      if (index === -1) return;
+      event.preventDefault();
+      previewMotion.stop();
+      opener = visible[index].link;
+      showPhoto(index);
+      dialog.showModal();
+    });
+
+    close.addEventListener('click', () => dialog.close());
+    previous.addEventListener('click', () => showPhoto(active - 1));
+    next.addEventListener('click', () => showPhoto(active + 1));
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      showPhoto(active + (event.key === 'ArrowLeft' ? -1 : 1));
+    });
+    dialog.addEventListener('close', () => {
+      viewerMotion.stop();
+      viewerVideo.muted = true;
+      sound.setAttribute('aria-pressed', 'false');
+      image.removeAttribute('src');
+      touchStart = undefined;
+      opener?.focus({ preventScroll: true });
+    });
+
+    stage.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'touch' || !event.isPrimary) {
+        touchStart = undefined;
+        return;
+      }
+      touchStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      stage.setPointerCapture(event.pointerId);
+    });
+    stage.addEventListener('pointercancel', () => { touchStart = undefined; });
+    stage.addEventListener('pointerup', (event) => {
+      if (touchStart?.id !== event.pointerId) return;
+      const dx = event.clientX - touchStart.x;
+      const dy = event.clientY - touchStart.y;
+      touchStart = undefined;
+      if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        showPhoto(active + (dx < 0 ? 1 : -1));
+      }
+    });
+  }
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-xs);
+    margin-block-end: var(--space-md);
+  }
+  .filters button + button::before {
+    content: '/' / '';
+    margin-inline-end: var(--space-xs);
+  }
+  button {
+    padding: 0;
+    min-block-size: 44px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .filters button[aria-pressed='true'] span, .filters button:hover span, .viewer button:hover,
+  .viewer button[aria-pressed='true'], .live[aria-pressed='true'] {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .viewer button[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: default;
+    text-decoration: none;
+  }
+  .gallery {
+    --columns: 2;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: var(--space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (max-width: 24rem) { .gallery { --columns: 1; } }
+  @media (min-width: 50rem) { .gallery { --columns: 3; } }
+  @media (min-width: 76rem) { .gallery { --columns: 4; } }
+  .gallery.justified { display: block; position: relative; }
+  [data-empty]:empty { margin: 0; }
+  .gallery li, .gallery a { position: relative; }
+  .justified > li { position: absolute; }
+  .gallery a { display: block; }
+  .gallery img { inline-size: 100%; object-fit: contain; }
+  .live {
+    position: absolute;
+    inset-block-start: 0.25rem;
+    inset-inline-end: 0.25rem;
+    min-inline-size: 44px;
+    background: var(--paper);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+  }
+  .motion {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    background: var(--paper);
+    pointer-events: none;
+  }
+
+  dialog {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: var(--space-sm);
+    border: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    background: var(--paper);
+    color: inherit;
+  }
+  .viewer { display: grid; grid-template-rows: auto minmax(0, 1fr); block-size: 100%; }
+  .viewer-tools, .viewer-navigation { display: flex; align-items: center; gap: var(--space-sm); }
+  .viewer-tools { justify-content: space-between; flex-wrap: wrap; }
+  .viewer-tools p { margin: 0; }
+  .viewer-image {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-block-size: 0;
+    touch-action: pan-y pinch-zoom;
+  }
+  .viewer-image img {
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+    object-fit: contain;
+  }
+</style>

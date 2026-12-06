@@ -1,13 +1,12 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import { render } from 'astro:content';
 import { categories } from '../../../data/categories';
 import { publishedArtworks } from '../../../data/artworks';
 import ArtworkLayout from '../../../layouts/ArtworkLayout.astro';
 
 export const getStaticPaths = (async () => {
   const works = await publishedArtworks();
-  return works.map((work) => ({
+  return works.filter(({ data }) => data.medium === 'writing' || !data.inline).map((work) => ({
     params: { medium: work.data.medium, slug: work.id },
     props: { work },
   }));
@@ -16,8 +15,5 @@ export const getStaticPaths = (async () => {
 const { work } = Astro.props as Awaited<ReturnType<typeof getStaticPaths>>[number]['props'];
 const category = categories.find(({ id }) => id === work.data.medium);
 if (!category) throw new Error(`Unknown medium: ${work.data.medium}`);
-const { Content } = await render(work);
 ---
-<ArtworkLayout {work} {category}>
-  <Content />
-</ArtworkLayout>
+<ArtworkLayout {work} {category} />

@@ -1,0 +1,120 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { render } from 'astro:content';
+import ArtworkGallery from './ArtworkGallery.astro';
+import { formatArtworkDate } from '../data/dates';
+
+interface Props {
+  work: CollectionEntry<'artworks'>;
+  embedded?: boolean;
+  sideBySide?: boolean;
+}
+
+const { work, embedded = false, sideBySide = false } = Astro.props;
+const { Content } = await render(work);
+const summerTheatre = work.data.medium === 'writing' && work.data.layout === 'summer-theatre';
+const centeredPoem = work.data.medium === 'writing' && work.data.layout === 'centered-poem';
+const centeredVideo = embedded && work.data.medium === 'video' && Boolean(work.data.video);
+const Heading = embedded ? 'h2' : 'h1';
+const { title, medium, date, year, location, description, dimensions, materials, tags, process, cover, gallery, video } = work.data;
+const artworkDate = date ?? year;
+const materialList = materials?.map((material) => material.trim()).filter(Boolean).join(', ');
+const tagList = tags?.map((tag) => tag.trim()).filter(Boolean).join(', ');
+---
+<article class:list={{ 'side-by-side': sideBySide && !centeredVideo && !centeredPoem, 'centered-video': centeredVideo, 'centered-poem': centeredPoem }}>
+  <header class:list={['prose', { 'theatre-title': summerTheatre }]}>
+    <Heading class="content-title">{title}</Heading>
+    {medium !== 'writing' && !embedded && (
+      <p class="muted">{medium}{artworkDate && <> · <time datetime={artworkDate}>{formatArtworkDate(artworkDate)}</time></>}</p>
+    )}
+    {medium !== 'writing' && embedded && artworkDate && (
+      <p class="muted"><time datetime={artworkDate}>{formatArtworkDate(artworkDate)}</time></p>
+    )}
+    {(location || dimensions || materialList || tagList) && (
+      <dl>
+        {location && <div><dt>Location</dt><dd>{location}</dd></div>}
+        {dimensions && <div><dt>Dimensions</dt><dd>{dimensions}</dd></div>}
+        {materialList && <div><dt>Materials</dt><dd>{materialList}</dd></div>}
+        {tagList && <div><dt>Tags</dt><dd>{tagList}</dd></div>}
+      </dl>
+    )}
+    {description && <p>{description}</p>}
+  </header>
+  <div class="artwork-media">
+    <ArtworkGallery {title} {cover} {gallery} {video} />
+  </div>
+  <div class:list={['prose', { 'summer-theatre': summerTheatre }]} lang={summerTheatre ? 'zh' : undefined}>
+    <Content />
+    {process && (
+      <section class="process">
+        <h2>Process notes</h2>
+        <p>{process}</p>
+      </section>
+    )}
+  </div>
+</article>
+
+<style>
+  dl { margin-block: var(--space-md); }
+  dl div { display: flex; flex-wrap: wrap; gap: 0 var(--space-xs); }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+  .process p { white-space: pre-line; }
+  .centered-poem {
+    inline-size: fit-content;
+    max-inline-size: min(100%, var(--reading-width));
+    margin-inline: auto;
+    text-align: start;
+  }
+  .centered-video { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--space-xs); }
+  .centered-video .content-title { font-size: 1rem; }
+  .centered-video > .artwork-media { grid-row: 1; justify-self: center; max-inline-size: 100%; }
+  .centered-video .artwork-media :global(.media) { margin-block: 0; }
+  .centered-video .artwork-media :global(video) { margin-inline: auto; }
+  .summer-theatre { max-inline-size: none; }
+  .theatre-title { margin-inline: auto; text-align: center; }
+  .summer-theatre :global(.theatre-opening),
+  .summer-theatre :global(.theatre-scene),
+  .summer-theatre :global(.theatre-closing) {
+    text-align: center;
+  }
+  .summer-theatre :global(.theatre-scenes) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
+    margin-block: var(--space-xl);
+  }
+  .summer-theatre :global(p) {
+    white-space: pre-wrap;
+  }
+  @media (min-width: 40rem) {
+    .summer-theatre :global(.theatre-scenes) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 68rem) {
+    .summer-theatre :global(.theatre-scenes) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (min-width: 48rem) {
+    .centered-video { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .centered-video > .artwork-media { grid-column: 2; }
+    .centered-video .artwork-media :global(video) { max-inline-size: min(54vw, var(--reading-width)); }
+    .centered-video > header {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
+      justify-self: end;
+      padding-inline-end: var(--space-md);
+      text-align: end;
+    }
+    .centered-video > .prose:not(header) { grid-column: 2; }
+    .side-by-side {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto 1fr;
+      column-gap: var(--space-lg);
+    }
+    .side-by-side > header, .side-by-side > .prose { grid-column: 2; }
+    .side-by-side > .artwork-media { grid-area: 1 / 1 / span 2; }
+    .side-by-side .artwork-media :global(.media) { margin-block: 0; }
+    .side-by-side .artwork-media :global(img) { inline-size: 100%; max-block-size: none; }
+  }
+</style>

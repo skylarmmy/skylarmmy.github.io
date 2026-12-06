@@ -1,5 +1,7 @@
 # build output
 dist/
+photo-import/
+media-originals/
 # generated types
 .astro/
 
@@ -15,10 +17,39 @@ pnpm-debug.log*
 
 # environment variables
 .env
-.env.production
+.env.*
+!.env.example
 
 # macOS-specific files
 .DS_Store
+._*
+
+# private work and source assets
+drafts/
+private-drafts/
+*.draft.md
+*.psd
+*.psb
+*.ai
+*.indd
+*.sketch
+*.fig
+*.xcf
+*.kra
+*.afdesign
+*.afphoto
+
+# local configuration and temporary files
+.aws/
+.codex/
+.agents/
+*.tmp
+*.temp
+*.swp
+*.orig
+*.bak
+.cache/
+tmp/
 
 # jetbrains setting folder
 .idea/

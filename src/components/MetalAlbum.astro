@@ -1,0 +1,252 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { mediaPath } from '../data/paths';
+
+type Artwork = CollectionEntry<'artworks'>['data'];
+
+interface Props {
+  title: string;
+  cover?: Artwork['cover'];
+  gallery?: Artwork['gallery'];
+}
+
+const { title, cover, gallery = [] } = Astro.props;
+const images = gallery.map(({ src, alt }) => ({ src: mediaPath(src), alt }));
+if (cover && !images.some(({ src }) => src === mediaPath(cover.src))) {
+  images.unshift({ src: mediaPath(cover.src), alt: cover.alt });
+}
+---
+{images.length > 0 && (
+  <div data-metal-album>
+    <ul class="strip" data-strip role="list" aria-label={title}>
+      {images.map(({ src, alt }) => (
+        <li>
+          <a href={src} draggable="false">
+            <img src={src} {alt} draggable="false" loading="lazy" decoding="async" />
+          </a>
+        </li>
+      ))}
+    </ul>
+    <input class="scrollbar" type="range" min="0" max="1000" value="0" aria-label={`Scroll photographs: ${title}`} data-scrollbar hidden />
+    <dialog aria-label={`Photograph viewer: ${title}`}>
+      <div class="tools">
+        <button type="button" data-close autofocus>Close</button>
+        <span data-position aria-live="polite"></span>
+        <div>
+          <button type="button" data-previous>Previous</button>
+          <button type="button" data-next>Next</button>
+        </div>
+      </div>
+      <div class="stage">
+        <img alt="" hidden />
+        <p data-error role="status" hidden>Could not load this photograph.</p>
+      </div>
+    </dialog>
+  </div>
+)}
+
+<script>
+  for (const album of document.querySelectorAll<HTMLElement>('[data-metal-album]')) {
+    const strip = album.querySelector<HTMLElement>('[data-strip]')!;
+    const scrollbar = album.querySelector<HTMLInputElement>('[data-scrollbar]')!;
+    const links = [...strip.querySelectorAll('a')];
+    const dialog = album.querySelector('dialog')!;
+    const viewer = dialog.querySelector('img')!;
+    const stage = dialog.querySelector<HTMLElement>('.stage')!;
+    const previous = dialog.querySelector<HTMLButtonElement>('[data-previous]')!;
+    const next = dialog.querySelector<HTMLButtonElement>('[data-next]')!;
+    const position = dialog.querySelector<HTMLElement>('[data-position]')!;
+    const error = dialog.querySelector<HTMLElement>('[data-error]')!;
+    let active = 0;
+    let opener: HTMLAnchorElement | undefined;
+    let drag: { id: number; x: number; scrollLeft: number } | undefined;
+    let dragged = false;
+    let touch: { x: number; y: number } | undefined;
+
+    function updateScrollbar() {
+      const distance = strip.scrollWidth - strip.clientWidth;
+      scrollbar.hidden = distance <= 0;
+      scrollbar.valueAsNumber = distance > 0 ? Math.round(1000 * strip.scrollLeft / distance) : 0;
+    }
+
+    strip.dataset.enhanced = '';
+    const resize = new ResizeObserver(updateScrollbar);
+    resize.observe(strip);
+    for (const link of links) resize.observe(link);
+    strip.addEventListener('scroll', updateScrollbar, { passive: true });
+    scrollbar.addEventListener('input', () => {
+      strip.scrollLeft = (strip.scrollWidth - strip.clientWidth) * scrollbar.valueAsNumber / 1000;
+    });
+
+    function show(index: number) {
+      const link = links[index];
+      if (!link) return;
+      active = index;
+      position.textContent = `${index + 1} / ${links.length}`;
+      previous.setAttribute('aria-disabled', String(index === 0));
+      next.setAttribute('aria-disabled', String(index === links.length - 1));
+      viewer.hidden = true;
+      error.hidden = true;
+      viewer.alt = link.querySelector('img')!.alt;
+      viewer.src = link.href;
+    }
+
+    strip.addEventListener('pointerdown', (event) => {
+      dragged = false;
+      drag = undefined;
+      if (event.pointerType !== 'mouse' || event.button !== 0 || strip.scrollWidth <= strip.clientWidth) return;
+      drag = { id: event.pointerId, x: event.clientX, scrollLeft: strip.scrollLeft };
+    });
+    window.addEventListener('pointermove', (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (!(event.buttons & 1)) {
+        drag = undefined;
+        return;
+      }
+      const distance = event.clientX - drag.x;
+      if (!dragged && Math.abs(distance) < 5) return;
+      dragged = true;
+      strip.scrollLeft = drag.scrollLeft - distance;
+    });
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, () => { drag = undefined; });
+    }
+
+    strip.addEventListener('click', (event) => {
+      if (dragged && event.detail > 0) {
+        event.preventDefault();
+        return;
+      }
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element).closest('a');
+      const index = link ? links.indexOf(link) : -1;
+      if (index < 0) return;
+      event.preventDefault();
+      opener = links[index];
+      show(index);
+      dialog.showModal();
+    });
+    strip.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+      if (index === -1) return;
+      event.preventDefault();
+      links[index + (event.key === 'ArrowLeft' ? -1 : 1)]?.focus();
+    });
+
+    viewer.addEventListener('load', () => { viewer.hidden = false; });
+    viewer.addEventListener('error', () => { error.hidden = false; });
+    dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
+    previous.addEventListener('click', () => show(active - 1));
+    next.addEventListener('click', () => show(active + 1));
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      show(active + (event.key === 'ArrowLeft' ? -1 : 1));
+    });
+    dialog.addEventListener('close', () => {
+      viewer.removeAttribute('src');
+      touch = undefined;
+      opener?.focus({ preventScroll: true });
+    });
+    stage.addEventListener('touchstart', (event) => {
+      const finger = event.touches.length === 1 ? event.touches[0] : undefined;
+      touch = finger ? { x: finger.clientX, y: finger.clientY } : undefined;
+    }, { passive: true });
+    stage.addEventListener('touchcancel', () => { touch = undefined; });
+    stage.addEventListener('touchend', (event) => {
+      if (!touch || event.touches.length) return;
+      const finger = event.changedTouches[0];
+      const dx = finger.clientX - touch.x;
+      const dy = finger.clientY - touch.y;
+      touch = undefined;
+      if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        show(active + (dx < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+  }
+</script>
+
+<style>
+  .strip {
+    display: flex;
+    gap: var(--space-sm);
+    overflow-x: auto;
+    margin: 0;
+    padding: 0 0 var(--space-xs);
+    list-style: none;
+    scrollbar-width: thin;
+    user-select: none;
+  }
+  .strip li { flex: none; }
+  .strip[data-enhanced] { scrollbar-width: none; }
+  .scrollbar {
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    block-size: 24px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: ew-resize;
+  }
+  .scrollbar::-webkit-slider-runnable-track { block-size: 2px; background: #ddd; }
+  .scrollbar::-moz-range-track { block-size: 2px; background: #ddd; }
+  .scrollbar::-webkit-slider-thumb {
+    appearance: none;
+    inline-size: 2.5rem;
+    block-size: 4px;
+    margin-block-start: -1px;
+    background: #777;
+  }
+  .scrollbar::-moz-range-thumb {
+    inline-size: 2.5rem;
+    block-size: 4px;
+    border: 0;
+    border-radius: 0;
+    background: #777;
+  }
+  .strip a { display: block; cursor: grab; }
+  .strip a:active { cursor: grabbing; }
+  .strip a:focus-visible { outline-offset: -3px; }
+  .strip img {
+    inline-size: auto;
+    block-size: clamp(13rem, 48vw, 31rem);
+    max-inline-size: none;
+  }
+  dialog {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: var(--space-sm);
+    border: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    background: var(--paper);
+    color: inherit;
+  }
+  dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .tools, .tools div { display: flex; align-items: center; gap: var(--space-sm); }
+  .tools { justify-content: space-between; flex-wrap: wrap; }
+  button {
+    min-block-size: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:is(:hover, :focus-visible) { text-decoration: underline; }
+  button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+  .stage {
+    display: grid;
+    place-items: center;
+    min-block-size: 0;
+    touch-action: pan-y pinch-zoom;
+  }
+  .stage img { inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: contain; }
+  [hidden] { display: none !important; }
+</style>

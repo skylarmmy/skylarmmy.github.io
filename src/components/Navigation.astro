@@ -10,7 +10,9 @@ const { home, about } = Astro.props;
 ---
 <header class="shell">
   <nav aria-label="Site">
-    <a class="identity" href={sitePath()} aria-current={home ? 'page' : undefined}>skylarchive</a>
+    <a class="identity" href={sitePath()} aria-current={home ? 'page' : undefined}>
+      <img src={sitePath('illustrations/branding/logo.png')} alt="skylarchive" />
+    </a>
     <a href={sitePath('about/')} aria-current={about ? 'page' : undefined}>About</a>
   </nav>
 </header>
@@ -26,5 +28,11 @@ const { home, about } = Astro.props;
   }
 
   a { display: inline-flex; align-items: center; min-block-size: 44px; }
-  .identity { text-decoration: none; }
+  .identity { --logo-width: clamp(9rem, 34vw, 13rem); }
+  .identity img {
+    width: var(--logo-width);
+    height: auto;
+    transform: translateY(3px) rotate(2.5deg);
+  }
+  .identity:is(:hover, :focus-visible) img { transform: translateY(3px); }
 </style>

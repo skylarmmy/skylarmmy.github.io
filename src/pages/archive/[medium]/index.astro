@@ -4,6 +4,13 @@ import { categories } from '../../../data/categories';
 import { publishedArtworks } from '../../../data/artworks';
 import CategoryLayout from '../../../layouts/CategoryLayout.astro';
 import ArtworkCard from '../../../components/ArtworkCard.astro';
+import ArtworkEntry from '../../../components/ArtworkEntry.astro';
+import PhotographyGallery from '../../../components/PhotographyGallery.astro';
+import MusicArchive from '../../../components/MusicArchive.astro';
+import MetalAlbum from '../../../components/MetalAlbum.astro';
+import { getPhotography } from '../../../data/photography';
+import { getMusicTracks } from '../../../data/music';
+import { archivePath } from '../../../data/paths';
 
 export const getStaticPaths = (async () => {
   const works = await publishedArtworks();
@@ -14,17 +21,75 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { category, works } = Astro.props as Awaited<ReturnType<typeof getStaticPaths>>[number]['props'];
+const photography = category.id === 'photography' ? await getPhotography() : undefined;
+const music = category.id === 'music' ? await getMusicTracks() : undefined;
 ---
-<CategoryLayout {category}>
-  {works.length ? (
+<CategoryLayout {category} hideTitle={category.id === 'metal'}>
+  {photography ? (
+    <PhotographyGallery {...photography} />
+  ) : music ? (
+    <MusicArchive tracks={music} />
+  ) : category.id === 'metal' ? (
+    <ul class="metal-albums" role="list">
+      {works.filter(({ data }) => data.cover || data.gallery?.length).map(({ data: { title, cover, gallery } }) => (
+        <li><MetalAlbum {title} {cover} {gallery} /></li>
+      ))}
+    </ul>
+  ) : category.id === 'writing' && works.length ? (
+    <ul class="writing-index" role="list">
+      {works.map(({ id, data: { title, preview } }) => (
+        <li>
+          <a href={archivePath('writing', id)}>
+            <h2>{title}</h2>
+            {preview && <p>{preview}</p>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : works.length ? (
     <ul role="list">
-      {works.map((work) => <li><ArtworkCard {work} /></li>)}
+      {works.map((work) => <li>{work.data.inline ? <ArtworkEntry {work} embedded sideBySide /> : <ArtworkCard {work} />}</li>)}
     </ul>
   ) : (
-    <p class="muted">Nothing has been added here yet.</p>
+    <p class="muted">on my way...</p>
   )}
 </CategoryLayout>
 
 <style>
   ul { display: grid; gap: var(--space-lg); padding: 0; list-style: none; }
+  .metal-albums { gap: var(--space-xl); }
+  .metal-albums > li { min-inline-size: 0; }
+  .writing-index {
+    display: block;
+    columns: 20rem 2;
+    column-gap: var(--space-xl);
+  }
+  .writing-index li {
+    break-inside: avoid;
+    padding-block-end: var(--space-lg);
+  }
+  .writing-index a {
+    display: block;
+    min-block-size: 44px;
+    text-decoration: none;
+  }
+  .writing-index h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .writing-index a:focus-visible h2 { text-decoration: underline; }
+  .writing-index p {
+    margin: var(--space-xs) 0 0;
+    color: #707070;
+    font-size: 0.875rem;
+    opacity: 0;
+    white-space: pre-wrap;
+  }
+  .writing-index a:focus-visible p { opacity: 1; }
+  @media (hover: hover) {
+    .writing-index h2:hover { text-decoration: underline; }
+    .writing-index h2:hover + p { opacity: 1; }
+  }
 </style>
