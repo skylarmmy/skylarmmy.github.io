@@ -114,3 +114,40 @@ To use hand-drawn controls, edit `src/components/MusicArchive.astro`. Replace th
 ## Add a medium
 
 Add an entry to `src/data/categories.ts` with a unique URL-friendly `id`, a display `title`, and an `illustration`. Add the asset to `public/illustrations/`. The new medium automatically receives a homepage link, category index, and valid frontmatter value. Optionally add a `data-medium` style in `src/pages/index.astro` to adjust its position. When changing an existing ID, update the corresponding artwork frontmatter and any links to the old URLs.
+
+## Guestbook
+
+The static Guestbook sends anonymous submissions to a Cloudflare Worker. D1 keeps
+each submission private until its `approved_at` is set. The public page displays
+the latest 100 approved messages, newest approval first.
+
+The database ID is configured in `guestbook/wrangler.toml`. From `guestbook/`,
+run `npx wrangler login` and sign in to the Cloudflare account that owns the
+database. Then run:
+
+```sh
+npx wrangler d1 execute skylarchive-guestbook --remote --file=schema.sql
+npx wrangler deploy
+```
+
+The GitHub Pages workflow defaults to the production Worker endpoint. To deploy
+against a different Worker, set the GitHub repository Actions variable
+`PUBLIC_GUESTBOOK_API_URL` to its URL with `/messages` appended. Local builds
+without an API URL show the guestbook as unavailable.
+
+Use the Cloudflare D1 console to review submissions. This query lists the private queue:
+
+```sql
+SELECT id, name, body, submitted_at
+FROM messages WHERE approved_at IS NULL ORDER BY id;
+```
+
+To publish a reviewed message, replace `42` with its ID:
+
+```sql
+UPDATE messages SET approved_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE id = 42 AND approved_at IS NULL;
+```
+
+Leave a submission pending to keep it private. To discard it, delete its row in
+the D1 console. Approved messages appear on the next page load.

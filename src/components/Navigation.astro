@@ -13,7 +13,10 @@ const { home, about } = Astro.props;
     <a class="identity" href={sitePath()} aria-current={home ? 'page' : undefined}>
       <img src={sitePath('illustrations/branding/logo.png')} alt="skylarchive" />
     </a>
-    <a href={sitePath('about/')} aria-current={about ? 'page' : undefined}>About</a>
+    <div class="links">
+      <a href={sitePath('guestbook/')} aria-current={Astro.url.pathname === sitePath('guestbook/') ? 'page' : undefined}>Guestbook</a>
+      <a href={sitePath('about/')} aria-current={about ? 'page' : undefined}>About</a>
+    </div>
   </nav>
 </header>
 
@@ -27,6 +30,7 @@ const { home, about } = Astro.props;
     padding-block: var(--space-sm);
   }
 
+  .links { display: flex; flex-wrap: wrap; gap: 0 var(--space-sm); }
   a { display: inline-flex; align-items: center; min-block-size: 44px; }
   .identity { --logo-width: clamp(9rem, 34vw, 13rem); }
   .identity img {
