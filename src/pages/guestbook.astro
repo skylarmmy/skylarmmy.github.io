@@ -7,25 +7,14 @@ const api = import.meta.env.PUBLIC_GUESTBOOK_API_URL;
 ---
 <BaseLayout title="Guestbook">
   <BackLink href={sitePath()} label="Archive" />
-  <h1>Guestbook</h1>
+  <h1>Messages</h1>
   <div class="guestbook" data-api={api}>
     {api ? (
       <>
-        <p>Leave a message anonymously or use a nickname. Messages appear after review.</p>
-        <form>
-          <label for="nickname">Nickname (optional)</label>
-          <input id="nickname" name="name" maxlength="60" />
-          <label for="message">Message</label>
-          <textarea id="message" name="body" rows="5" maxlength="1000" required></textarea>
-          <button type="submit" disabled>Send</button>
-          <p class="submission-status" role="status"></p>
-        </form>
-        <noscript><p>Enable JavaScript to send and read messages.</p></noscript>
-        <section aria-labelledby="published-messages">
-          <h2 id="published-messages">Messages</h2>
-          <p class="messages-status" role="status"></p>
-          <ul></ul>
-        </section>
+        <noscript><p>Enable JavaScript to read messages.</p></noscript>
+        <p class="messages-status" role="status"></p>
+        <ul aria-label="Published messages"></ul>
+        <a class="leave-message" href={sitePath('guestbook/leave-a-message/')}>Leave a message</a>
       </>
     ) : <p>The guestbook is currently unavailable.</p>}
   </div>
@@ -34,49 +23,10 @@ const api = import.meta.env.PUBLIC_GUESTBOOK_API_URL;
 <script>
   const guestbook = document.querySelector<HTMLElement>('.guestbook');
   const api = guestbook?.dataset.api;
-  const form = guestbook?.querySelector('form');
-  const button = form?.querySelector('button');
-  const status = guestbook?.querySelector('.submission-status');
   const list = guestbook?.querySelector('ul');
   const messagesStatus = guestbook?.querySelector('.messages-status');
 
-  if (api && form && button && status && list && messagesStatus) {
-    button.disabled = false;
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const fields = new FormData(form);
-      const name = String(fields.get('name')).trim();
-      const body = String(fields.get('body')).trim();
-
-      if (!body) {
-        status.textContent = 'Please enter a message.';
-        return;
-      }
-
-      button.disabled = true;
-      status.textContent = 'Sending…';
-      try {
-        const response = await fetch(api, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, body }),
-        });
-        if (response.status === 429) {
-          status.textContent = 'Too many submissions. Please try again in a minute.';
-        } else if (response.status === 201) {
-          form.reset();
-          status.textContent = 'Message received and awaiting review.';
-        } else {
-          throw new Error('Submission failed');
-        }
-      } catch {
-        status.textContent = 'Could not send your message. Please try again.';
-      } finally {
-        button.disabled = false;
-      }
-    });
-
+  if (api && list && messagesStatus) {
     messagesStatus.textContent = 'Loading messages…';
     fetch(api).then(async (response) => {
       if (!response.ok) throw new Error('Could not load messages');
@@ -99,19 +49,15 @@ const api = import.meta.env.PUBLIC_GUESTBOOK_API_URL;
 
 <style>
   .guestbook { max-inline-size: var(--reading-width); }
-  form { display: grid; gap: var(--space-xs); }
-  input, textarea, button {
-    font: inherit;
-    color: inherit;
-    background: var(--paper);
+  .leave-message {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: var(--space-sm);
     border: 1px solid currentColor;
-    padding: var(--space-xs);
+    text-decoration: none;
   }
-  textarea { resize: vertical; }
-  button { justify-self: start; min-block-size: 44px; padding-inline: var(--space-sm); }
-  button:enabled { cursor: pointer; }
-  button:disabled { opacity: 0.6; }
-  section { margin-block-start: var(--space-lg); }
+  .leave-message:hover { text-decoration: underline; }
   ul { list-style: none; padding: 0; }
   :global(.guestbook li) { border-block-start: 1px solid #ccc; padding-block: var(--space-sm); }
   :global(.guestbook li p) { margin: 0; white-space: pre-wrap; }

@@ -1,0 +1,89 @@
+---
+import BackLink from '../../components/BackLink.astro';
+import { sitePath } from '../../data/paths';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const api = import.meta.env.PUBLIC_GUESTBOOK_API_URL;
+---
+<BaseLayout title="Leave a message">
+  <BackLink href={sitePath('guestbook/')} label="Guestbook" />
+  <h1>Leave a message</h1>
+  <div class="guestbook" data-api={api}>
+    {api ? (
+      <>
+        <p>Leave your name or a nickname if you like. Messages appear after review.</p>
+        <form>
+          <label for="nickname">Nickname (optional)</label>
+          <input id="nickname" name="name" maxlength="60" />
+          <label for="message">Message</label>
+          <textarea id="message" name="body" rows="5" maxlength="1000" required></textarea>
+          <button type="submit" disabled>Send</button>
+          <p class="submission-status" role="status"></p>
+        </form>
+        <noscript><p>Enable JavaScript to send a message.</p></noscript>
+      </>
+    ) : <p>The guestbook is currently unavailable.</p>}
+  </div>
+</BaseLayout>
+
+<script>
+  const guestbook = document.querySelector<HTMLElement>('.guestbook');
+  const api = guestbook?.dataset.api;
+  const form = guestbook?.querySelector('form');
+  const button = form?.querySelector('button');
+  const status = guestbook?.querySelector('.submission-status');
+
+  if (api && form && button && status) {
+    button.disabled = false;
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const fields = new FormData(form);
+      const name = String(fields.get('name')).trim();
+      const body = String(fields.get('body')).trim();
+
+      if (!body) {
+        status.textContent = 'Please enter a message.';
+        return;
+      }
+
+      button.disabled = true;
+      status.textContent = 'Sending…';
+      try {
+        const response = await fetch(api, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, body }),
+        });
+        if (response.status === 429) {
+          status.textContent = 'Too many submissions. Please try again in a minute.';
+        } else if (response.status === 201) {
+          form.reset();
+          status.textContent = 'Message received and awaiting review.';
+        } else {
+          throw new Error('Submission failed');
+        }
+      } catch {
+        status.textContent = 'Could not send your message. Please try again.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .guestbook { max-inline-size: var(--reading-width); }
+  form { display: grid; gap: var(--space-xs); }
+  input, textarea, button {
+    font: inherit;
+    color: inherit;
+    background: var(--paper);
+    border: 1px solid currentColor;
+    padding: var(--space-xs);
+  }
+  textarea { resize: vertical; }
+  button { justify-self: start; min-block-size: 44px; padding-inline: var(--space-sm); }
+  button:enabled { cursor: pointer; }
+  button:disabled { opacity: 0.6; }
+</style>
